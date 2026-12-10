@@ -2428,20 +2428,28 @@ def main():
     prev_data = prev_data_year  # 环比统计用
 
     st.subheader("1 店铺整体分析")
-    if current_data is not None and not current_data.empty:
-        stores = sorted(current_data["店铺"].unique())
+    if current_data_full is not None and not current_data_full.empty:
+        stores = sorted(current_data_full["店铺"].unique())
         selected_store = st.selectbox("选择店铺进行分析", options=stores)
         if selected_store:
             # ========== 店铺数据初始化 ==========
-            # 全量店铺数据（包含年份品+非年份品）- 用于产品列表/下载
+            # 全量店铺数据（年份品+非年份品）- 用于产品列表/下载/周转分析
             store_current_data_all = current_data_full[current_data_full["店铺"] == selected_store].copy()
-            # 年份品店铺数据 - 用于指标/图表统计
+            # 年份品店铺数据 - 仅用于年份品指标/图表
             store_current_data = None
             if not store_current_data_all.empty:
-                store_current_data = store_current_data_all[store_current_data_all["是否年份品"] == True].copy()
+                _year_sub = store_current_data_all[store_current_data_all["是否年份品"] == True].copy()
+                store_current_data = _year_sub if not _year_sub.empty else None
+
             store_current_metrics = calculate_status_metrics(
                 store_current_data) if store_current_data is not None else {}
-            st.subheader("年份品清仓风险分析")
+
+            # ========== 空状态：店铺无年份品时提示，跳过年份品区块 ==========
+            _has_year_product = store_current_data is not None and not store_current_data.empty
+
+            if not _has_year_product:
+                st.info(
+                    f"ℹ️ 店铺【{selected_store}】本周没有年份品，年份品清仓风险分析暂不展示；下方全量品库存周转分析与产品列表照常可查看。")
             # ========== 上周数据处理 ==========
             def get_store_last_week_metrics():
                 from datetime import timedelta
